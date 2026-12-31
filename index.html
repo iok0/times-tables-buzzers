@@ -133,6 +133,7 @@ ul.list{list-style:none;padding:0;margin:0}
     <button class="pick" id="toPlayers">Players</button>
     <button class="pick" id="sound"></button></div>
   <p id="msg" role="status"></p>
+  <p class="note">Got a keyboard? Type the answer and press Enter.</p>
   <p id="namePrompt">Playing with someone else? <button class="link" id="promptAdd">Add your names</button> to keep separate scores.</p>
   <section id="summary"><h2 id="sumTitle" style="margin-top:14px"></h2>
     <div id="sumBody"></div>
@@ -203,11 +204,12 @@ function tidyPlayers(){
 const featured = () => store.players.find(p=>p.name===store.featured);
 const owner = p => p.unnamed ? 'your' : p.name+'’s';
 const esc = t => t.replace(/[&<>"']/g, c=>'&#'+c.charCodeAt(0)+';');
+let saveFailed = false;   // renderHome shows the warning
 function save(){
   data.attempts = data.attempts.slice(-5000);
   data.rounds = data.rounds.slice(-300);
-  try { localStorage.setItem(KEY, JSON.stringify(store)); }
-  catch (e) { $('msg').textContent = 'This browser is not letting the game save progress.'; }
+  try { localStorage.setItem(KEY, JSON.stringify(store)); saveFailed = false; }
+  catch (e) { saveFailed = true; }
 }
 
 /* ---------- facts: 7×8 and 8×7 count as the same fact ---------- */
@@ -267,7 +269,7 @@ function renderHome(){
   $('sound').textContent = S.sound ? 'Sound: on' : 'Sound: off';
   const ok = S.tables.length && S.types.length;
   $('start').disabled = !ok;
-  $('msg').textContent = ok ? '' : !S.tables.length ? 'Pick at least one times table.' : 'Pick at least one kind of question.';
+  $('msg').textContent = ok ? (saveFailed ? 'This browser is not letting the game save progress.' : '') : !S.tables.length ? 'Pick at least one times table.' : 'Pick at least one kind of question.';
 }
 function goHome(){ renderHome(); renderSummary(); show('home'); }
 
@@ -360,23 +362,44 @@ function updateBoard(q){
 }
 function nextQuestion(){
   const q = makeQuestion(chooseFact(), pickOne(S.types));
-  G.recent.push(q.k); G.q=q; G.picks=[]; G.locked=false; G.asked=G.elapsed;
+  G.recent.push(q.k); G.q=q; G.picks=[]; G.typed=''; G.locked=false; G.asked=G.elapsed;
   updateBoard(q);
   $('q').textContent=q.text; $('hint').textContent='';
-  $('board').replaceChildren(...G.board.map(n=>{
-    const b=document.createElement('button');
-    b.className='buzz'; b.textContent=n; b.onclick=()=>hit(b,n); return b;
-  }));
+  // Reuse the buttons so keyboard focus stays put from one question to the next.
+  const box=$('board');
+  while (box.children.length<G.board.length) box.append(document.createElement('button'));
+  while (box.children.length>G.board.length) box.lastChild.remove();
+  G.board.forEach((n,i)=>{
+    const b=box.children[i];
+    b.className='buzz'; b.textContent=n; b.onclick=()=>hit(n);
+  });
   drawTop();
 }
-function hit(b,n){
-  if (G.locked || G.picks.includes(n)) return;
+function showTyped(){ $('q').textContent = G.typed ? G.q.text.replace('?',G.typed) : G.q.text; }
+document.addEventListener('keydown', e=>{
+  if ($('play').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  // A held Enter must not press the focused button again on the next question.
+  if (e.key==='Enter' && e.repeat) return e.preventDefault();
+  if (G.locked) return;
+  if (/^[0-9]$/.test(e.key)) { if (G.typed.length<3) G.typed+=e.key; }
+  else if (!G.typed) return;   // nothing typed: leave the other keys alone
+  else if (e.key==='Backspace') G.typed=G.typed.slice(0,-1);
+  else if (e.key==='Escape') G.typed='';
+  else if (e.key==='Enter') { e.preventDefault(); return hit(Number(G.typed)); }
+  else return;
+  e.preventDefault(); showTyped();
+});
+function hit(n){
+  if (G.locked) return;
+  G.typed=''; showTyped();
+  if (G.picks.includes(n)) return;
+  const b=$('board').children[G.board.indexOf(n)];   // a typed number may not be on the board
   if (n===G.q.answer) {
     b.classList.add('yes'); beep(880,.15,'sine');
     $('q').textContent=G.q.full;
     settle(300);
   } else {
-    G.picks.push(n); b.classList.add('no'); beep(150,.25,'square');
+    G.picks.push(n); b?.classList.add('no'); beep(150,.25,'square');
     if (G.picks.length===1) $('hint').textContent='Not '+n+'. Have another go!';
     else {
       $('hint').textContent='Here it is. Remember this one!';

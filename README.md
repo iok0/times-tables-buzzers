@@ -1,0 +1,22 @@
+# Times Table Buzzers
+
+A times tables practice game for children. Pick your tables, then hit the buzzer with the right answer.
+
+- Tables 1 to 12, with multiplication, missing-number and division questions
+- One- or two-minute rounds, or 20 questions with no clock
+- Separate progress for each player, including which facts need practice
+- Missed facts come up more often
+
+## Play
+
+Download `index.html` and open it in a modern browser. There is nothing to install or build.
+
+Tap or click a buzzer, or type the answer and press Enter. Backspace corrects a typed answer and Escape clears it.
+
+## Privacy
+
+Names and results are saved only in your browser's local storage. The game sends nothing over the network. Clearing the browser's site data deletes all progress.
+
+## Licence
+
+[MIT](LICENSE)
