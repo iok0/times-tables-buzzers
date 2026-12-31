@@ -447,6 +447,12 @@ function finish(complete){
     : '<p>No mistakes at all. Brilliant!</p>';
   $('endTricky').hidden = !trickyFacts().length;
   show('end');
+  if (complete) countRound();
+}
+// Tells GoatCounter only that a round was finished: no names, scores or answers.
+function countRound(){
+  try { window.goatcounter.count({path:'round-finished', title:'Round finished', event:true}); }
+  catch { /* blocked, offline or not loaded yet: the game carries on */ }
 }
 
 /* ---------- progress ---------- */
@@ -581,5 +587,6 @@ $('sumMore').onclick=()=>{ setPlayer(featured()); goStats(); };
 tidyPlayers();
 goHome();
 </script>
+<script data-goatcounter="https://iokennedy.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

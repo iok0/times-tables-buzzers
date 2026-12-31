@@ -17,7 +17,9 @@ Tap or click a buzzer, or type the answer and press Enter. Backspace corrects a 
 
 ## Privacy
 
-Names and results are saved only in your browser's local storage. The game sends nothing over the network. Clearing the browser's site data deletes all progress.
+Names and results are saved only in your browser's local storage and are never sent anywhere. Clearing the browser's site data deletes all progress.
+
+The live site uses [GoatCounter](https://www.goatcounter.com) to count visits and finished rounds. It sets no cookies. It receives the page address, the referring page, the screen width and standard browser details, but no names, scores or answers. Copies opened from your own computer are not counted.
 
 ## Licence
 
