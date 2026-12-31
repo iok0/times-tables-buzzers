@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Times Table Buzzers</title>
+<style>
+:root{--bg:#d8efe8;--ink:#17324d;--soft:#46627a;--card:#f7fcfa;--line:#a9cdc3;--red:#d93d2b;--redlo:#96230f;--sun:#ffc933;--sunlo:#c28e00;--good:#1d7a52;--goodlo:#0e4d32;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{-webkit-user-select:none;user-select:none;margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 ui-rounded,"Nunito","Trebuchet MS",Verdana,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 40px}
+h1{font-size:clamp(1.9rem,6vw,2.8rem);line-height:1.1;margin:8px 0 20px}
+h2{font-size:1.25rem;margin:28px 0 8px}
+p{margin:6px 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:4px solid #1d5fd1;outline-offset:3px}
+fieldset{border:0;padding:0;margin:0 0 22px}
+legend{font-weight:700;padding:0;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pick{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 14px;min-height:48px;font-weight:700}
+.pick[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#tables{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+#tables .pick{padding:8px 0;font-size:1.2rem}
+.link{background:none;border:0;text-decoration:underline;padding:10px 4px;font-weight:700}
+.go{background:var(--sun);border:0;border-radius:16px;box-shadow:0 6px 0 var(--sunlo);padding:14px 28px;font-size:1.25rem;font-weight:800}
+.go:active{transform:translateY(5px);box-shadow:0 1px 0 var(--sunlo)}
+.go:disabled{opacity:.5;cursor:default}
+.note{color:var(--soft);font-size:1rem}
+#msg{color:#a1240f;font-weight:700;min-height:1.5em}
+#names{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:16px}
+#names .go{min-height:120px;font-size:2rem}
+/* game */
+#play{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:900px;padding:12px 16px 18px;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.bar{height:12px;border-radius:6px;background:#b5d8ce;overflow:hidden;flex:none}
+#fill{height:100%;width:100%;background:var(--ink);transform-origin:left}
+#q{font-size:clamp(2.6rem,11vmin,5rem);font-weight:800;text-align:center;line-height:1.15;white-space:nowrap}
+#hint{text-align:center;min-height:1.5em;font-weight:700}
+#board{--cols:3;--rows:4;flex:1;min-height:0;container-type:size;display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);place-items:center}
+@media (min-aspect-ratio:1/1){#board{--cols:4;--rows:3}}
+/* --d is the largest circle that fits a cell, leaving room for the drop below it */
+.buzz{--d:min(100cqw/var(--cols) - 10px,100cqh/var(--rows) - 18px);--face:var(--red);--deep:var(--redlo);
+ width:calc(var(--d));height:calc(var(--d));padding:0;border-radius:50%;border:calc((var(--d))*.075) solid #fff;
+ background:radial-gradient(ellipse 60% 34% at 50% 17%,#ffffff70,#fff0 100%) padding-box,radial-gradient(circle at 50% 35%,var(--face) 45%,var(--deep) 125%) padding-box,#fff;
+ box-shadow:0 8px 0 #9dbab2,0 12px 14px #17324d40,inset 0 0 0 2px var(--deep);
+ color:#fff;font-weight:800;font-size:calc((var(--d))*.38);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 2px #0006}
+.buzz:active,.buzz.no,.buzz.yes{transform:translateY(6px);box-shadow:0 2px 0 #9dbab2,inset 0 0 0 2px var(--deep)}
+.buzz.no{--face:#78918c;--deep:#566e69;text-decoration:line-through}
+.buzz.yes{--face:var(--good);--deep:var(--goodlo)}
+.title{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px}
+.title h1{margin:0}
+.horse{width:clamp(96px,20vw,140px);height:auto;flex:none}
+input{font:inherit;color:inherit;background:#fff;border:2px solid var(--soft);border-radius:12px;padding:10px 14px;min-height:52px;width:min(100%,280px);-webkit-user-select:text;user-select:text}
+#addMsg{color:#a1240f;font-weight:700;min-height:1.5em}
+#playerList li{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#playerList b{flex:1;min-width:120px;overflow-wrap:anywhere}
+#names .go{overflow-wrap:anywhere}
+/* round chart */
+#summary{margin-top:34px;padding-top:6px;border-top:2px solid var(--line)}
+.chart{display:grid;grid-template-columns:auto 1fr;gap:0 8px;max-width:640px;margin-top:12px}
+.yaxis{position:relative;width:46px;height:120px;font-size:.85rem;color:var(--soft)}
+.yaxis span{position:absolute;right:0;transform:translateY(50%);line-height:1}
+.plot{height:120px;display:flex;align-items:stretch;border-bottom:2px solid var(--soft);
+ background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.plot button{flex:1;max-width:60px;min-width:0;padding:0 1px;border:0;background:none;display:flex;align-items:flex-end;justify-content:center}
+.plot i{display:block;width:100%;max-width:24px;min-height:3px;border-radius:4px 4px 0 0;background:#2a6db0}
+.plot button:hover i,.plot button.on i{background:var(--ink)}
+.chartNote{grid-column:2;margin:8px 0 0;font-size:1rem;min-height:3em}
+/* progress */
+.scroll{overflow-x:auto}
+table.grid{border-collapse:separate;border-spacing:3px;width:100%;min-width:480px;table-layout:fixed;text-align:center;font-size:.95rem}
+.grid th{color:var(--soft)}
+.grid td{height:38px;border-radius:7px;background:#e9f5f1;color:var(--soft)}
+.grid .known,.key .known{background:#1d7a52;color:#fff}
+.grid .learning,.key .learning{background:#ffd866;color:var(--ink)}
+.grid .tricky,.key .tricky{background:#c93522;color:#fff;font-weight:800}
+.key{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;font-size:.95rem}
+.key span{padding:3px 10px;border-radius:7px;background:#e9f5f1}
+ul.list{list-style:none;padding:0;margin:0}
+.list li{padding:10px 0;border-bottom:2px solid var(--line)}
+.list b{font-size:1.15rem}
+.big{font-size:clamp(2.6rem,10vw,4rem);font-weight:800;line-height:1.1;margin:0}
+</style>
+</head>
+<body>
+<main id="who" hidden>
+  <button class="link" id="whoBack">← Back</button>
+  <h1>Who’s playing?</h1>
+  <div id="names"></div>
+  <p style="margin-top:28px"><button class="link" id="whoEdit">Add or delete players</button></p>
+</main>
+
+<main id="players" hidden>
+  <button class="link" id="playersBack">← Back</button>
+  <h1>Players</h1>
+  <form id="addForm">
+    <label for="newName"><b>Add a name</b></label>
+    <div class="row" style="margin-top:8px"><input id="newName" maxlength="20" autocomplete="off">
+    <button class="go">Add</button></div>
+    <p id="addMsg" role="status"></p>
+  </form>
+  <ul class="list" id="playerList"></ul>
+</main>
+
+<main id="home">
+  <div class="title"><h1>Times Table Buzzers</h1>
+  <svg class="horse" viewBox="0 0 200 220" role="img" aria-label="A smiling brown horse">
+    <g stroke="#4a2a18" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M52 78C34 110 34 150 50 186C60 176 66 160 66 140ZM148 78C166 110 166 150 150 186C140 176 134 160 134 140Z" fill="#5b341f"/>
+      <path d="M64 66C46 48 44 24 54 8C74 16 88 34 90 54ZM136 66C154 48 156 24 146 8C126 16 112 34 110 54Z" fill="#b9713c"/>
+      <path d="M68 52C60 42 58 32 60 24C70 32 77 42 79 50ZM132 52C140 42 142 32 140 24C130 32 123 42 121 50Z" fill="#f0b9a0" stroke="none"/>
+      <path d="M100 42C68 42 52 62 54 92C56 118 64 134 66 158L134 158C136 134 144 118 146 92C148 62 132 42 100 42Z" fill="#b9713c"/>
+      <path d="M100 66C90 84 90 120 86 150L114 150C110 120 110 84 100 66Z" fill="#fff6e8" stroke="none"/>
+      <path d="M100 138C72 138 54 154 54 176C54 200 74 212 100 212C126 212 146 200 146 176C146 154 128 138 100 138Z" fill="#f3d3b0"/>
+      <path d="M80 190C90 201 110 201 120 190" fill="none"/>
+      <path d="M100 30C84 26 70 38 68 62C78 60 84 66 88 80C94 72 98 72 102 88C108 74 114 70 124 74C132 58 122 30 100 30Z" fill="#5b341f"/>
+    </g>
+    <g fill="#2b1a10"><ellipse cx="74" cy="104" rx="8" ry="11"/><ellipse cx="126" cy="104" rx="8" ry="11"/>
+      <ellipse cx="80" cy="168" rx="5" ry="7"/><ellipse cx="120" cy="168" rx="5" ry="7"/></g>
+    <g fill="#fff"><circle cx="77" cy="100" r="3"/><circle cx="129" cy="100" r="3"/></g>
+  </svg></div>
+  <fieldset><legend>Which times tables?</legend>
+    <div id="tables"></div>
+    <button class="link" id="all">Pick all</button> <button class="link" id="none">Clear</button>
+  </fieldset>
+  <fieldset><legend>What kind of questions?</legend><div class="row" id="types"></div></fieldset>
+  <fieldset><legend>Go up to</legend><div class="row" id="max"></div></fieldset>
+  <fieldset><legend>How long?</legend><div class="row" id="len"></div></fieldset>
+  <fieldset><legend>Number buttons</legend><div class="row" id="order"></div></fieldset>
+  <div class="row"><button class="go" id="start">Start</button>
+    <button class="pick" id="toStats">Progress</button>
+    <button class="pick" id="toPlayers">Players</button>
+    <button class="pick" id="sound"></button></div>
+  <p id="msg" role="status"></p>
+  <p id="namePrompt">Playing with someone else? <button class="link" id="promptAdd">Add your names</button> to keep separate scores.</p>
+  <section id="summary"><h2 id="sumTitle" style="margin-top:14px"></h2>
+    <div id="sumBody"></div>
+    <button class="link" id="sumMore">See more in Progress</button></section>
+</main>
+
+<main id="play" hidden>
+  <div class="top"><span id="score"></span><span id="clock"></span><button class="link" id="quit">Stop</button></div>
+  <div class="bar"><div id="fill"></div></div>
+  <div id="q" aria-live="polite"></div>
+  <div id="hint" role="status"></div>
+  <div id="board"></div>
+</main>
+
+<main id="end" hidden>
+  <h1 id="endTitle"></h1>
+  <p class="big" id="endScore"></p>
+  <p id="endNote"></p>
+  <div id="endMissed"></div>
+  <div class="row" style="margin-top:24px"><button class="go" id="again">Play again</button>
+    <button class="pick" id="endTricky">Practise tricky ones</button>
+    <button class="pick" id="endStats">Progress</button>
+    <button class="pick" id="endHome">Change game</button></div>
+</main>
+
+<main id="stats" hidden>
+  <button class="link" id="statsHome">← Back</button>
+  <h1 id="statsTitle"></h1>
+  <div class="row" id="statsWho"></div>
+  <div id="statsBody"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'times-table-buzzers-v2';
+const TYPES = {mul:'7 × 8 = ?', gap:'7 × ? = 56', div:'56 ÷ 7 = ?'};
+const LENGTHS = {60:'1 minute', 120:'2 minutes', 0:'20 questions, no clock'};
+const SLOTS = 12, UNTIMED = 20;
+
+/* ---------- saved data ---------- */
+const DEFAULT = 'Player';
+function read(key){
+  try { return JSON.parse(localStorage.getItem(key)); }
+  catch (e) { return null; /* unreadable or blocked: start fresh */ }
+}
+const newPlayer = (name, from={}) => ({name, attempts:from.attempts||[], rounds:from.rounds||[]});
+const store = read(KEY) || {};
+let oldSettings;
+if (!Array.isArray(store.players)) {
+  // Earlier versions kept players as {name: record}, and before that a single unnamed record.
+  const old = store.players || {}, first = read('times-table-buzzers-v1');
+  oldSettings = (Object.values(old).find(p=>p.settings) || first || {}).settings;
+  store.players = Object.keys(old).map(n=>newPlayer(n, old[n]));
+  if (!store.players.length && first) store.players = [{...newPlayer(DEFAULT, first), unnamed:true}];
+}
+// Game settings are shared; answers and rounds belong to each player.
+const S = store.settings = {tables:[2,5,10], types:['mul'], max:12, len:60, jumble:false, sound:true,
+  ...(store.settings || oldSettings)};
+let data;   // the current player's record
+function setPlayer(p){ data = p; store.last = p.name; }
+function tidyPlayers(){
+  // There is always at least one player; until someone adds a name it is an unnamed one.
+  if (!store.players.length) store.players.push({...newPlayer(DEFAULT), unnamed:true});
+  const named = n => store.players.find(p=>p.name===n);
+  if (!named(store.featured)) store.featured = store.players[0].name;
+  setPlayer(store.players.includes(data) ? data : named(store.last) || store.players[0]);
+}
+const featured = () => store.players.find(p=>p.name===store.featured);
+const owner = p => p.unnamed ? 'your' : p.name+'’s';
+const esc = t => t.replace(/[&<>"']/g, c=>'&#'+c.charCodeAt(0)+';');
+function save(){
+  data.attempts = data.attempts.slice(-5000);
+  data.rounds = data.rounds.slice(-300);
+  try { localStorage.setItem(KEY, JSON.stringify(store)); }
+  catch (e) { $('msg').textContent = 'This browser is not letting the game save progress.'; }
+}
+
+/* ---------- facts: 7×8 and 8×7 count as the same fact ---------- */
+const factKey = (a,b) => Math.min(a,b) + 'x' + Math.max(a,b);
+const rand = n => Math.floor(Math.random()*n);
+const pickOne = a => a[rand(a.length)];
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
+function history(attempts = data.attempts){
+  const h = {};
+  for (const x of attempts) (h[x.k] ||= []).push(x);
+  return h;
+}
+function status(list){
+  if (!list || !list.length) return 'unseen';
+  const last5 = list.slice(-5), last3 = list.slice(-3);
+  if (list.length >= 2 && last3.every(x=>x.ok)) return 'known';
+  if (!list[list.length-1].ok || last5.filter(x=>!x.ok).length >= 2) return 'tricky';
+  return 'learning';
+}
+function trickyFacts(){
+  return Object.entries(history()).filter(([,l])=>status(l)==='tricky')
+    .sort((p,q)=>q[1].slice(-5).filter(x=>!x.ok).length - p[1].slice(-5).filter(x=>!x.ok).length)
+    .map(([k])=>k.split('x').map(Number));
+}
+function buildPool(){
+  const pool = new Map();
+  for (const t of S.tables) for (let n=1;n<=S.max;n++) {
+    const k = factKey(t,n);
+    if (!pool.has(k)) pool.set(k,[t,n]);
+  }
+  return [...pool.values()];
+}
+
+/* ---------- screens ---------- */
+function show(id){
+  for (const s of ['players','who','home','play','end','stats']) $(s).hidden = s !== id;
+  scrollTo(0,0);
+}
+function pickButton(label, on, click){
+  const b = document.createElement('button');
+  b.className='pick'; b.textContent=label; b.setAttribute('aria-pressed', on);
+  b.onclick=click; return b;
+}
+function toggle(list, v){ const i=list.indexOf(v); i<0 ? list.push(v) : list.splice(i,1); }
+function renderHome(){
+  const redraw = (box, i) => { save(); renderHome(); $(box).children[i].focus(); };
+  $('tables').replaceChildren(...Array.from({length:12},(_,i)=>
+    pickButton(i+1, S.tables.includes(i+1), ()=>{ toggle(S.tables,i+1); redraw('tables',i); })));
+  $('types').replaceChildren(...Object.entries(TYPES).map(([k,l],i)=>
+    pickButton(l, S.types.includes(k), ()=>{ toggle(S.types,k); redraw('types',i); })));
+  $('max').replaceChildren(...[10,12].map((m,i)=>
+    pickButton('× '+m, S.max===m, ()=>{ S.max=m; redraw('max',i); })));
+  $('len').replaceChildren(...[60,120,0].map((m,i)=>
+    pickButton(LENGTHS[m], S.len===m, ()=>{ S.len=m; redraw('len',i); })));
+  $('order').replaceChildren(...['In order','Jumbled'].map((l,i)=>
+    pickButton(l, S.jumble===!!i, ()=>{ S.jumble=!!i; redraw('order',i); })));
+  $('sound').textContent = S.sound ? 'Sound: on' : 'Sound: off';
+  const ok = S.tables.length && S.types.length;
+  $('start').disabled = !ok;
+  $('msg').textContent = ok ? '' : !S.tables.length ? 'Pick at least one times table.' : 'Pick at least one kind of question.';
+}
+function goHome(){ renderHome(); renderSummary(); show('home'); }
+
+/* ---------- sound ---------- */
+let audio;
+function beep(freq, dur, type){
+  if (!S.sound) return;
+  try {
+    audio ||= new AudioContext();
+    audio.resume();
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+dur);
+  } catch (e) { /* no audio available */ }
+}
+
+/* ---------- game ---------- */
+let G = null;
+function startRound(tricky){
+  const pool = tricky ? trickyFacts() : buildPool();
+  if (!pool.length) return goHome();
+  if (G) clearInterval(G.timer);
+  G = {tricky, pool, len:S.len, elapsed:0, last:performance.now(), right:0, done:0, results:[],
+       recent:[], board:[], locked:false, hist:history()};
+  show('play');
+  nextQuestion();
+  G.timer = setInterval(tick, 100);
+}
+function tick(){
+  const now = performance.now();
+  // Clock pauses while the page is hidden or the right answer is being shown.
+  if (!document.hidden && !G.locked) G.elapsed += Math.min(now-G.last, 1500);
+  G.last = now;
+  drawTop();
+  if (G.len && G.elapsed >= G.len*1000) finish(true);
+}
+function drawTop(){
+  $('score').textContent = 'Score ' + G.right + ' / ' + G.done;
+  const left = Math.max(0, Math.ceil(G.len - G.elapsed/1000));
+  $('clock').textContent = G.len ? Math.floor(left/60)+':'+String(left%60).padStart(2,'0') : (Math.min(G.done+1,UNTIMED))+' of '+UNTIMED;
+  $('fill').style.transform = 'scaleX('+(G.len ? Math.max(0,1-G.elapsed/(G.len*1000)) : G.done/UNTIMED)+')';
+}
+function chooseFact(){
+  // Avoid recent repeats; facts missed lately come up more often.
+  const gap = Math.min(4, G.pool.length-1);
+  const skip = gap ? G.recent.slice(-gap) : [];
+  const c = G.pool.filter(([a,b])=>!skip.includes(factKey(a,b)));
+  const w = c.map(([a,b])=>1 + 1.5*(G.hist[factKey(a,b)]||[]).slice(-5).filter(x=>!x.ok).length);
+  let r = Math.random()*w.reduce((x,y)=>x+y,0);
+  for (let i=0;i<c.length;i++) if ((r-=w[i])<0) return c[i];
+  return c[c.length-1];
+}
+function makeQuestion([a,b], type){
+  // In a mixture either number may be the "table"; swap sometimes for variety.
+  if (Math.random()<.5) [a,b]=[b,a];
+  const p=a*b, k=factKey(a,b);
+  if (type==='gap') return {k,a,b,type,answer:b,text:`${a} × ? = ${p}`,full:`${a} × ${b} = ${p}`};
+  if (type==='div') return {k,a,b,type,answer:b,text:`${p} ÷ ${a} = ?`,full:`${p} ÷ ${a} = ${b}`};
+  return {k,a,b,type,answer:p,text:`${a} × ${b} = ?`,full:`${a} × ${b} = ${p}`};
+}
+function decoys({a,b,answer,type}){
+  // Close wrong answers: neighbouring facts and slips for products, nearest numbers otherwise.
+  const d = type==='mul' ? [a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,answer+1,answer-1,answer+10,answer-10,answer+2,answer-2]
+                         : [1,2,3].flatMap(n=>[answer+n,answer-n]).filter(n=>n<=12);
+  return [...new Set(d)].filter(n=>n>0 && n!==answer);
+}
+const NEAR = 3, SWAP = 4;
+function updateBoard(q){
+  // Every question has the answer and at least NEAR close wrong answers. Numbers stay put
+  // when that is already true; otherwise exactly SWAP buttons change, so the number of
+  // changes never hints at the answer.
+  const near = shuffle(decoys(q));
+  const extra = new Set();
+  for (let i=0; i<100; i++) extra.add(makeQuestion(pickOne(G.pool), pickOne(S.types)).answer);
+  for (let n=1; n<=20; n++) extra.add(n);
+  if (!G.board.length) {
+    G.board = shuffle([...new Set([q.answer, ...near.slice(0,NEAR+1), ...extra])].slice(0,SLOTS));
+  } else {
+    const onBoard = new Set(G.board);
+    const kept = near.filter(n=>onBoard.has(n)).slice(0,NEAR);
+    if (!onBoard.has(q.answer) || kept.length<NEAR) {
+      const wanted = [q.answer, ...near.filter(n=>!onBoard.has(n)).slice(0,NEAR-kept.length), ...extra];
+      const fresh = [...new Set(wanted)].filter(n=>!onBoard.has(n)).slice(0,SWAP);
+      const slots = shuffle([...G.board.keys()].filter(i=>G.board[i]!==q.answer && !kept.includes(G.board[i])));
+      fresh.forEach((n,i)=>G.board[slots[i]]=n);
+    }
+  }
+  if (!S.jumble) G.board.sort((x,y)=>x-y);
+}
+function nextQuestion(){
+  const q = makeQuestion(chooseFact(), pickOne(S.types));
+  G.recent.push(q.k); G.q=q; G.picks=[]; G.locked=false; G.asked=G.elapsed;
+  updateBoard(q);
+  $('q').textContent=q.text; $('hint').textContent='';
+  $('board').replaceChildren(...G.board.map(n=>{
+    const b=document.createElement('button');
+    b.className='buzz'; b.textContent=n; b.onclick=()=>hit(b,n); return b;
+  }));
+  drawTop();
+}
+function hit(b,n){
+  if (G.locked || G.picks.includes(n)) return;
+  if (n===G.q.answer) {
+    b.classList.add('yes'); beep(880,.15,'sine');
+    $('q').textContent=G.q.full;
+    settle(300);
+  } else {
+    G.picks.push(n); b.classList.add('no'); beep(150,.25,'square');
+    if (G.picks.length===1) $('hint').textContent='Not '+n+'. Have another go!';
+    else {
+      $('hint').textContent='Here it is. Remember this one!';
+      $('q').textContent=G.q.full;
+      $('board').children[G.board.indexOf(G.q.answer)].classList.add('yes');
+      settle(2200);
+    }
+  }
+}
+function settle(wait){
+  record(); drawTop();
+  G.locked=true;
+  const round=G;
+  setTimeout(()=>{
+    if (G!==round || round.over) return;
+    if (!G.len && G.done>=UNTIMED) finish(true); else nextQuestion();
+  }, wait);
+}
+function record(){
+  const q=G.q, ok=!G.picks.length;
+  const x={k:q.k, q:q.text, f:q.full, ok, picks:G.picks, ms:Math.round(G.elapsed-G.asked), t:Date.now()};
+  data.attempts.push(x); G.results.push(x); (G.hist[q.k] ||= []).push(x);
+  G.done++; if (ok) G.right++;
+  save();
+}
+function finish(complete){
+  clearInterval(G.timer); G.over=true;
+  // A question already missed when the round stops still counts as missed.
+  if (!G.locked && G.picks.length) record();
+  G.locked=true;
+  if (!G.done) return goHome();
+  const id = [G.tricky?'tricky':[...S.tables].sort((a,b)=>a-b), [...S.types].sort(), S.max, G.len].join('|') + (S.jumble ? '|jumbled' : '');
+  const best = Math.max(0, ...data.rounds.filter(r=>r.id===id && r.complete).map(r=>r.right));
+  const seen = data.rounds.some(r=>r.id===id && r.complete);
+  data.rounds.push({id, complete, right:G.right, done:G.done, t:Date.now(),
+    name: G.tricky ? 'Tricky ones' : S.tables.length===12 ? 'All tables' : [...S.tables].sort((a,b)=>a-b).join(', ')+' times'});
+  save();
+  $('endTitle').textContent = (complete && G.len ? 'Time’s up' : 'Well played') + (data.unnamed ? '' : ', '+data.name) + '!';
+  $('endScore').textContent = G.right+' right';
+  $('endNote').textContent = 'Out of '+G.done+(G.done===1?' question':' questions')+', first try.' +
+    (!complete || !seen ? '' : G.right>best ? ' New best score for this game!' : ' Best for this game: '+best+'.');
+  const missed=[...new Map(G.results.filter(x=>!x.ok).map(x=>[x.k,x])).values()];
+  $('endMissed').innerHTML = missed.length
+    ? '<h2>Ones to remember</h2><ul class="list">'+missed.map(x=>`<li><b>${x.f}</b></li>`).join('')+'</ul>'
+    : '<p>No mistakes at all. Brilliant!</p>';
+  $('endTricky').hidden = !trickyFacts().length;
+  show('end');
+}
+
+/* ---------- progress ---------- */
+const FACTS = 78, CHART_MIN = 5;   // 78 different facts in 1–12, counting 7×8 and 8×7 once
+function knownText(p){
+  const n = Object.values(history(p.attempts)).filter(l=>status(l)==='known').length;
+  return `<p><b>${p.unnamed ? 'You know' : esc(p.name)+' knows'} ${n} of ${FACTS} times table facts.</b></p>`;
+}
+const shortDate = t => new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+// Bars: share of questions right first try, one bar per round, oldest to newest.
+function roundChart(box, rounds, count){
+  const list = rounds.filter(r=>r.done>=CHART_MIN).slice(-count);
+  if (!list.length) { box.innerHTML='<p class="note">Finish a round of '+CHART_MIN+' or more questions and a chart will appear here.</p>'; return; }
+  const pct = r => Math.round(100*r.right/r.done);
+  box.innerHTML='<div class="note">Right first try, last '+(list.length===1?'round':list.length+' rounds')+' (newest on the right)</div>'+
+    '<div class="chart"><div class="yaxis"><span style="bottom:100%">100%</span><span style="bottom:50%">50%</span><span style="bottom:0">0%</span></div>'+
+    '<div class="plot"></div><p class="chartNote" role="status"></p></div>';
+  const plot=box.querySelector('.plot'), note=box.querySelector('.chartNote');
+  const bars=list.map(r=>{
+    const b=document.createElement('button'), text=`${pct(r)}%: ${r.right} right out of ${r.done}. ${r.name}, ${shortDate(r.t)}`;
+    b.setAttribute('aria-label', text);
+    b.innerHTML=`<i style="height:${pct(r)}%"></i>`;
+    b.onclick=b.onfocus=b.onmouseenter=()=>{ bars.forEach(x=>x.classList.toggle('on',x===b)); note.textContent=text; };
+    return b;
+  });
+  plot.append(...bars);
+  bars[bars.length-1].onclick();
+}
+function renderSummary(){
+  const p = featured();
+  $('sumTitle').textContent = p.unnamed ? 'How you’re doing' : 'How '+p.name+' is doing';
+  $('sumBody').innerHTML = (p.attempts.length ? knownText(p) : '') + '<div></div>';
+  roundChart($('sumBody').lastChild, p.rounds, 10);
+  $('namePrompt').hidden = !store.players[0].unnamed;
+}
+
+/* ---------- players ---------- */
+function renderPlayers(){
+  $('playerList').replaceChildren(...store.players.map(p=>{
+    const li=document.createElement('li'), name=document.createElement('b');
+    name.textContent = p.unnamed ? 'No name yet' : p.name;
+    li.append(name);
+    if (p.unnamed) return li;
+    li.append(pickButton('Stats on start page', p===featured(), ()=>{ store.featured=p.name; save(); renderPlayers(); }));
+    let sure=false;
+    const del=pickButton('Delete', false, ()=>{
+      if (!sure) { sure=true; del.textContent='Tap again to delete '+p.name+' and all their results'; return; }
+      store.players = store.players.filter(x=>x!==p);
+      tidyPlayers(); save(); renderPlayers();
+    });
+    del.removeAttribute('aria-pressed'); del.setAttribute('aria-label','Delete '+p.name);
+    li.append(del);
+    return li;
+  }));
+}
+function goPlayers(){ $('addMsg').textContent=''; $('newName').value=''; renderPlayers(); show('players'); }
+$('addForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('newName').value.trim().replace(/\s+/g,' ');
+  const taken=store.players.some(p=>!p.unnamed && p.name.toLowerCase()===name.toLowerCase());
+  $('addMsg').textContent = !name ? 'Type a name first.' : taken ? 'There is already a player called '+name+'.' : '';
+  if (!name || taken) return;
+  const first=store.players[0];
+  // The first name added takes over anything played before there were names.
+  if (first.unnamed) { first.name=name; delete first.unnamed; } else store.players.push(newPlayer(name));
+  tidyPlayers(); save(); renderPlayers();
+  $('newName').value=''; $('newName').focus();
+};
+function chooseAndStart(){
+  if (store.players.length===1) { setPlayer(store.players[0]); return startRound(false); }
+  $('names').replaceChildren(...store.players.map(p=>{
+    const b=document.createElement('button');
+    b.className='go'; b.textContent=p.name; b.onclick=()=>{ setPlayer(p); startRound(false); }; return b;
+  }));
+  show('who');
+}
+
+/* ---------- progress page ---------- */
+function renderStats(){
+  $('statsTitle').textContent = (data.unnamed ? 'Your' : owner(data)) + ' progress';
+  $('statsWho').hidden = store.players.length < 2;
+  $('statsWho').replaceChildren(...store.players.map((p,i)=>
+    pickButton(p.name, p===data, ()=>{ setPlayer(p); renderStats(); $('statsWho').children[i].focus(); })));
+  const h=history(), body=$('statsBody');
+  if (!data.attempts.length) {
+    body.innerHTML='<p>Nothing here yet. Play a round and your answers will show up.</p>'; return;
+  }
+  const tricky=trickyFacts();
+  let out=knownText(data)+'<h2>Round by round</h2><div id="statsChart"></div><h2>Needs practice</h2>';
+  if (!tricky.length) out+='<p>Nothing tricky right now.</p>';
+  else {
+    out+='<ul class="list">'+tricky.slice(0,15).map(([a,b])=>{
+      const l=h[factKey(a,b)], wrong=l.filter(x=>!x.ok);
+      const said=wrong.slice(-3).reverse().map(x=>`${x.q.replace('?','<b>'+x.picks[0]+'</b>')}`).join(' &nbsp;·&nbsp; ');
+      return `<li><b>${a} × ${b} = ${a*b}</b><br><span class="note">Missed ${wrong.length} of ${l.length}. Wrong answers: ${said}</span></li>`;
+    }).join('')+'</ul><p style="margin-top:18px"><button class="go" id="statTricky">Practise tricky ones</button></p>';
+  }
+  const mark={known:'✓',learning:'~',tricky:'✗',unseen:'·'}, name={known:'knows it',learning:'getting there',tricky:'needs practice',unseen:'not asked yet'};
+  out+='<h2>Every times table</h2><div class="key">'+Object.keys(mark).map(s=>`<span class="${s}">${mark[s]} ${name[s]}</span>`).join('')+'</div>';
+  const nums=Array.from({length:12},(_,i)=>i+1);
+  out+='<div class="scroll"><table class="grid"><tr><th>×</th>'+nums.map(n=>`<th scope="col">${n}</th>`).join('')+'</tr>'+
+    nums.map(a=>`<tr><th scope="row">${a}</th>`+nums.map(b=>{
+      const s=status(h[factKey(a,b)]);
+      return `<td class="${s}" title="${a} × ${b}: ${name[s]}" aria-label="${a} times ${b}: ${name[s]}">${mark[s]}</td>`;
+    }).join('')+'</tr>').join('')+'</table></div>';
+  out+='<h2>Recent rounds</h2><ul class="list">'+data.rounds.slice(-20).reverse().map(r=>
+    `<li><b>${r.right} right</b> out of ${r.done}${r.complete?'':' (stopped early)'}<br><span class="note">${r.name}, ${shortDate(r.t)}</span></li>`).join('')+'</ul>';
+  out+='<p style="margin-top:28px"><button class="link" id="wipe">Clear '+esc(owner(data))+' progress</button></p>';
+  body.innerHTML=out;
+  roundChart($('statsChart'), data.rounds, 20);
+  if ($('statTricky')) $('statTricky').onclick=()=>startRound(true);
+  let sure=false;
+  $('wipe').onclick=()=>{
+    if (!sure) { sure=true; $('wipe').textContent='Tap again to delete all of '+owner(data)+' progress'; return; }
+    data.attempts=[]; data.rounds=[]; save(); renderStats();
+  };
+}
+function goStats(){ if (!S.types.length) S.types=['mul']; renderStats(); show('stats'); }
+
+$('all').onclick=()=>{ S.tables=[1,2,3,4,5,6,7,8,9,10,11,12]; save(); renderHome(); };
+$('none').onclick=()=>{ S.tables=[]; save(); renderHome(); };
+$('sound').onclick=()=>{ S.sound=!S.sound; save(); renderHome(); };
+$('start').onclick=chooseAndStart;
+$('again').onclick=()=>startRound(G.tricky && trickyFacts().length>0);
+$('endTricky').onclick=()=>startRound(true);
+$('quit').onclick=()=>finish(false);
+$('toStats').onclick=$('endStats').onclick=goStats;
+$('endHome').onclick=$('statsHome').onclick=goHome;
+$('whoBack').onclick=$('playersBack').onclick=goHome;
+$('toPlayers').onclick=$('whoEdit').onclick=$('promptAdd').onclick=goPlayers;
+$('sumMore').onclick=()=>{ setPlayer(featured()); goStats(); };
+tidyPlayers();
+goHome();
+</script>
+</body>
+</html>
