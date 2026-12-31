@@ -1,4 +1,4 @@
-# Times Table Buzzers
+# Times Tables Buzzers
 
 A times tables practice game for children. Pick your tables, then hit the buzzer with the right answer.
 
