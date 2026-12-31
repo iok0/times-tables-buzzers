@@ -9,7 +9,9 @@ A times tables practice game for children. Pick your tables, then hit the buzzer
 
 ## Play
 
-Download `index.html` and open it in a modern browser. There is nothing to install or build.
+Play it at **https://iok0.github.io/times-tables-buzzers/**.
+
+To play offline, download `index.html` and open it in a modern browser. There is nothing to install or build.
 
 Tap or click a buzzer, or type the answer and press Enter. Backspace corrects a typed answer and Escape clears it.
 
