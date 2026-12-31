@@ -421,9 +421,20 @@ function settle(wait){
 function record(){
   const q=G.q, ok=!G.picks.length;
   const x={k:q.k, q:q.text, f:q.full, ok, picks:G.picks, ms:Math.round(G.elapsed-G.asked), t:Date.now()};
-  data.attempts.push(x); G.results.push(x); (G.hist[q.k] ||= []).push(x);
+  G.results.push(x); (G.hist[q.k] ||= []).push(x);
   G.done++; if (ok) G.right++;
+  // Tricky rounds are only practice: progress comes from the regular game.
+  if (!G.tricky) { data.attempts.push(x); save(); }
+}
+// Saves a regular round and says how it compares with the best so far.
+function saveRound(complete){
+  const id = [[...S.tables].sort((a,b)=>a-b), [...S.types].sort(), S.max, G.len].join('|') + (S.jumble ? '|jumbled' : '');
+  const best = Math.max(0, ...data.rounds.filter(r=>r.id===id && r.complete).map(r=>r.right));
+  const seen = data.rounds.some(r=>r.id===id && r.complete);
+  data.rounds.push({id, complete, right:G.right, done:G.done, t:Date.now(),
+    name: S.tables.length===12 ? 'All tables' : [...S.tables].sort((a,b)=>a-b).join(', ')+' times'});
   save();
+  return !complete || !seen ? '' : G.right>best ? ' New best score for this game!' : ' Best for this game: '+best+'.';
 }
 function finish(complete){
   clearInterval(G.timer); G.over=true;
@@ -431,16 +442,10 @@ function finish(complete){
   if (!G.locked && G.picks.length) record();
   G.locked=true;
   if (!G.done) return goHome();
-  const id = [G.tricky?'tricky':[...S.tables].sort((a,b)=>a-b), [...S.types].sort(), S.max, G.len].join('|') + (S.jumble ? '|jumbled' : '');
-  const best = Math.max(0, ...data.rounds.filter(r=>r.id===id && r.complete).map(r=>r.right));
-  const seen = data.rounds.some(r=>r.id===id && r.complete);
-  data.rounds.push({id, complete, right:G.right, done:G.done, t:Date.now(),
-    name: G.tricky ? 'Tricky ones' : S.tables.length===12 ? 'All tables' : [...S.tables].sort((a,b)=>a-b).join(', ')+' times'});
-  save();
+  const note = 'Out of '+G.done+(G.done===1?' question':' questions')+', first try.';
+  $('endNote').textContent = note + (G.tricky ? ' This was practice, so it doesn’t change your progress.' : saveRound(complete));
   $('endTitle').textContent = (complete && G.len ? 'Time’s up' : 'Well played') + (data.unnamed ? '' : ', '+data.name) + '!';
   $('endScore').textContent = G.right+' right';
-  $('endNote').textContent = 'Out of '+G.done+(G.done===1?' question':' questions')+', first try.' +
-    (!complete || !seen ? '' : G.right>best ? ' New best score for this game!' : ' Best for this game: '+best+'.');
   const missed=[...new Map(G.results.filter(x=>!x.ok).map(x=>[x.k,x])).values()];
   $('endMissed').innerHTML = missed.length
     ? '<h2>Ones to remember</h2><ul class="list">'+missed.map(x=>`<li><b>${x.f}</b></li>`).join('')+'</ul>'
@@ -548,7 +553,8 @@ function renderStats(){
       const l=h[factKey(a,b)], wrong=l.filter(x=>!x.ok);
       const said=wrong.slice(-3).reverse().map(x=>`${x.q.replace('?','<b>'+x.picks[0]+'</b>')}`).join(' &nbsp;·&nbsp; ');
       return `<li><b>${a} × ${b} = ${a*b}</b><br><span class="note">Missed ${wrong.length} of ${l.length}. Wrong answers: ${said}</span></li>`;
-    }).join('')+'</ul><p style="margin-top:18px"><button class="go" id="statTricky">Practise tricky ones</button></p>';
+    }).join('')+'</ul><p style="margin-top:18px"><button class="go" id="statTricky">Practise tricky ones</button></p>'+
+      '<p class="note">This is just for practice. Get them right in a regular game to clear them from this list.</p>';
   }
   const mark={known:'✓',learning:'~',tricky:'✗',unseen:'·'}, name={known:'knows it',learning:'getting there',tricky:'needs practice',unseen:'not asked yet'};
   out+='<h2>Every times table</h2><div class="key">'+Object.keys(mark).map(s=>`<span class="${s}">${mark[s]} ${name[s]}</span>`).join('')+'</div>';

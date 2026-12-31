@@ -6,6 +6,7 @@ A times tables practice game for children. Pick your tables, then hit the buzzer
 - One- or two-minute rounds, or 20 questions with no clock
 - Separate progress for each player, including which facts need practice
 - Missed facts come up more often
+- Extra practice on tricky facts, which doesn't change a player's progress
 
 ## Play
 

@@ -329,6 +329,55 @@ test('tricky practice asks only missed facts, and Progress sorts facts correctly
   same(showing(), 'end', 'screen');
 });
 
+/* ---------- tricky ones are practice only ---------- */
+// Ana has missed 7 × 8 and has one regular round saved.
+const missed = () => player('Ana', [attempt('7x8', false)],
+  [{id: '7|mul|12|0', complete: true, right: 0, done: 1, t: 1767225600000, name: '7 times'}]);
+const startTricky = async () => {
+  put({settings: settings({tables: [7]}), players: [missed()]});
+  await load(); click('toStats'); click('statTricky');
+};
+// Changing a setting saves everything the game is holding, so nothing can hide in memory.
+const savedNow = () => { click('sound'); return saved().players; };
+const grid78 = () => { click('toStats'); return $('statsBody').querySelector('[aria-label^="7 times 8:"]').className; };
+test('a finished tricky round does not change progress', async () => {
+  await startTricky();
+  for (let i = 0; i < 20; i++) i === 3 ? wrong() : right();
+  same([showing(), text('endScore'), text('endNote')],
+    ['end', '19 right', 'Out of 20 questions, first try. This was practice, so it doesn’t change your progress.'], 'end screen');
+  same($('endMissed').querySelectorAll('li').length, 1, 'facts to remember');
+  same(savedNow(), [missed()], 'saved player');
+  same(grid78(), 'tricky', '7 × 8 in the grid');
+});
+test('a tricky round stopped early does not change progress', async () => {
+  await startTricky();
+  right(); buzz(wrongOnes()[0]); click('quit');
+  same(text('endScore'), '1 right', 'score');
+  same(savedNow(), [missed()], 'saved player');
+});
+test('playing a tricky round again is still only practice', async () => {
+  await startTricky();
+  for (let i = 0; i < 20; i++) right();
+  click('again');
+  for (let i = 0; i < 20; i++) { const s = solve(); same(s.a * s.b, 56, text('q')); right(); }
+  same(savedNow(), [missed()], 'saved player');
+});
+test('a tricky fact is cleared by the regular game, even after practice', async () => {
+  await startTricky();
+  right(); click('quit'); click('endHome'); click('start');
+  let hits = 0;
+  while (hits < 3) {
+    if (showing() === 'end') click('again');
+    const s = solve(); if (s.a * s.b === 56) hits++;
+    right();
+  }
+  if (showing() === 'play') click('quit');
+  const p = saved().players[0];
+  same(p.attempts.filter(x => x.k === '7x8').map(x => x.ok), [false, true, true, true], 'saved 7 × 8 answers');
+  check(p.rounds.length > 1, 'regular round not saved');
+  same(grid78(), 'known', '7 × 8 in the grid');
+});
+
 /* ---------- typing, and the visit counter ---------- */
 test('answers can be typed, corrected and cleared', async () => {
   put({settings: settings({tables: [12]})});
